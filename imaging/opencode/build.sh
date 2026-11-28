@@ -27,7 +27,7 @@ ARG TARGETARCH
   WORKDIR /opencode
   USER opencode
 
-  COPY --from=oven/bun:alpine /usr/local/bin/bun /usr/local/bin/bun
+  COPY --from=oven/bun:1.4.2-alpine /usr/local/bin/bun /usr/local/bin/bun
 
   #RUN curl -fsSL https://opencode.ai/install | VERSION=1.4.2 bash
   RUN git clone https://github.com/anomalyco/opencode.git

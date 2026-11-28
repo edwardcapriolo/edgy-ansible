@@ -6,14 +6,23 @@ AMD_CONTEXT="${AMD_CONTEXT:-colima-x86}"
 ARM_COLIMA_PROFILE="${ARM_COLIMA_PROFILE:-default}"
 AMD_COLIMA_PROFILE="${AMD_COLIMA_PROFILE:-x86}"
 CHECK_COLIMA_PROFILES="${CHECK_COLIMA_PROFILES:-true}"
+USE_COLIMA="${USE_COLIMA:-auto}"
 NO_CACHE="${NO_CACHE:-false}"
 TARGETS=("jdk-25:" "jdk-25-gcompat:-gcompat" "jdk-25-devel:-devel" "jdk-25-cdevel:-cdevel")
+SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 
-if [ -f ./inc.sh ]; then
-  . ./inc.sh
+if [ -f "$SCRIPT_DIR/inc.sh" ]; then
+  . "$SCRIPT_DIR/inc.sh"
 fi
 
-cat << EOF > Dockerfile
+if [ "$USE_COLIMA" = "auto" ]; then
+  case "$(uname -s)" in
+    Darwin) USE_COLIMA=true ;;
+    *) USE_COLIMA=false ;;
+  esac
+fi
+
+cat << EOF > "$SCRIPT_DIR/Dockerfile"
 FROM alpine:3.23.4 AS jdk-25
 RUN cp /etc/apk/repositories /tmp/repositories
 COPY repos /etc/apk/repositories
@@ -64,26 +73,34 @@ build_one() {
   local platform="$3"
   local context="$4"
   local suffix="$5"
+  local docker_cmd=(docker)
+
+  if [ "$USE_COLIMA" = "true" ]; then
+    docker_cmd+=(--context "$context")
+  fi
+
   local cmd=(
-    docker --context "$context" buildx build
+    "${docker_cmd[@]}" buildx build
     --platform "$platform"
     --target "$target"
     -t "$IMAGE_REPO:$VERSION$variant-$suffix"
     -t "$IMAGE_REPO:latest$variant-$suffix"
     --load
-    .
+    --file "$SCRIPT_DIR/Dockerfile"
+    "$SCRIPT_DIR"
   )
 
   if [ "$NO_CACHE" = "true" ]; then
     cmd=(
-      docker --context "$context" buildx build
+      "${docker_cmd[@]}" buildx build
       --platform "$platform"
       --no-cache
       --target "$target"
       -t "$IMAGE_REPO:$VERSION$variant-$suffix"
       -t "$IMAGE_REPO:latest$variant-$suffix"
       --load
-      .
+      --file "$SCRIPT_DIR/Dockerfile"
+      "$SCRIPT_DIR"
     )
   fi
 
@@ -94,7 +111,7 @@ check_colima_profile() {
   local profile="$1"
   local arch="$2"
 
-  if [ "$CHECK_COLIMA_PROFILES" != "true" ]; then
+  if [ "$USE_COLIMA" != "true" ] || [ "$CHECK_COLIMA_PROFILES" != "true" ]; then
     return 0
   fi
 
@@ -120,13 +137,18 @@ check_docker_context() {
   local context="$1"
   local arch="$2"
 
-  if ! docker --context "$context" info >/dev/null 2>&1; then
+  local docker_cmd=(docker)
+  if [ "$USE_COLIMA" = "true" ]; then
+    docker_cmd+=(--context "$context")
+  fi
+
+  if ! "${docker_cmd[@]}" info >/dev/null 2>&1; then
     echo "Docker context '$context' for $arch is not reachable" >&2
     echo "Set ${arch}_CONTEXT to the correct Docker context name" >&2
     exit 1
   fi
 
-  if ! docker --context "$context" buildx inspect >/dev/null 2>&1; then
+  if ! "${docker_cmd[@]}" buildx inspect >/dev/null 2>&1; then
     echo "Docker context '$context' for $arch is not usable with buildx" >&2
     echo "Check builders with: docker --context $context buildx ls" >&2
     exit 1

@@ -6,18 +6,31 @@ AMD_CONTEXT="${AMD_CONTEXT:-colima-x86}"
 ARM_COLIMA_PROFILE="${ARM_COLIMA_PROFILE:-default}"
 AMD_COLIMA_PROFILE="${AMD_COLIMA_PROFILE:-x86}"
 CHECK_COLIMA_PROFILES="${CHECK_COLIMA_PROFILES:-true}"
+USE_COLIMA="${USE_COLIMA:-auto}"
 NO_CACHE="${NO_CACHE:-false}"
+BASE_IMAGE="${BASE_IMAGE:-eclipse-temurin:25.0.5.1_2-jdk-jammy}"
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+
+sed "s|^FROM eclipse-temurin:25-jammy$|FROM $BASE_IMAGE|" \
+  "$SCRIPT_DIR/Dockerfile" > "$SCRIPT_DIR/Dockerfile.tmp"
+mv "$SCRIPT_DIR/Dockerfile.tmp" "$SCRIPT_DIR/Dockerfile"
 
 if [ -f "$SCRIPT_DIR/inc.sh" ]; then
   . "$SCRIPT_DIR/inc.sh"
+fi
+
+if [ "$USE_COLIMA" = "auto" ]; then
+  case "$(uname -s)" in
+    Darwin) USE_COLIMA=true ;;
+    *) USE_COLIMA=false ;;
+  esac
 fi
 
 check_colima_profile() {
   local profile="$1"
   local arch="$2"
 
-  if [ "$CHECK_COLIMA_PROFILES" != "true" ]; then
+  if [ "$USE_COLIMA" != "true" ] || [ "$CHECK_COLIMA_PROFILES" != "true" ]; then
     return 0
   fi
 
@@ -36,9 +49,16 @@ build_one() {
   local platform="$1"
   local context="$2"
   local suffix="$3"
+  local docker_cmd=(docker)
+
+  if [ "$USE_COLIMA" = "true" ]; then
+    docker_cmd+=(--context "$context")
+  fi
+
   local cmd=(
-    docker --context "$context" buildx build
+    "${docker_cmd[@]}" buildx build
     --platform "$platform"
+    --file "$SCRIPT_DIR/Dockerfile"
     --tag "$IMAGE_REPO:$VERSION-$suffix"
     --tag "$IMAGE_REPO:latest-$suffix"
     --load
@@ -47,9 +67,10 @@ build_one() {
 
   if [ "$NO_CACHE" = "true" ]; then
     cmd=(
-      docker --context "$context" buildx build
+      "${docker_cmd[@]}" buildx build
       --platform "$platform"
       --no-cache
+      --file "$SCRIPT_DIR/Dockerfile"
       --tag "$IMAGE_REPO:$VERSION-$suffix"
       --tag "$IMAGE_REPO:latest-$suffix"
       --load
