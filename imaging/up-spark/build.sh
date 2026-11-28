@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ARM_CONTEXT="${ARM_CONTEXT:-colima}"
+AMD_CONTEXT="${AMD_CONTEXT:-colima-x86}"
+ARM_COLIMA_PROFILE="${ARM_COLIMA_PROFILE:-default}"
+AMD_COLIMA_PROFILE="${AMD_COLIMA_PROFILE:-x86}"
+CHECK_COLIMA_PROFILES="${CHECK_COLIMA_PROFILES:-true}"
+NO_CACHE="${NO_CACHE:-false}"
+SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+
+if [ -f "$SCRIPT_DIR/inc.sh" ]; then
+  . "$SCRIPT_DIR/inc.sh"
+fi
+
+check_colima_profile() {
+  local profile="$1"
+  local arch="$2"
+
+  if [ "$CHECK_COLIMA_PROFILES" != "true" ]; then
+    return 0
+  fi
+
+  if ! command -v colima >/dev/null 2>&1; then
+    printf 'colima is required when CHECK_COLIMA_PROFILES=true\n' >&2
+    exit 1
+  fi
+
+  if ! colima status --profile "$profile" >/dev/null 2>&1; then
+    printf 'colima profile %s is not running for %s builds\n' "$profile" "$arch" >&2
+    exit 1
+  fi
+}
+
+build_one() {
+  local platform="$1"
+  local context="$2"
+  local suffix="$3"
+  local cmd=(
+    docker --context "$context" buildx build
+    --platform "$platform"
+    --tag "$IMAGE_REPO:$VERSION-$suffix"
+    --tag "$IMAGE_REPO:latest-$suffix"
+    --load
+    "$SCRIPT_DIR"
+  )
+
+  if [ "$NO_CACHE" = "true" ]; then
+    cmd=(
+      docker --context "$context" buildx build
+      --platform "$platform"
+      --no-cache
+      --tag "$IMAGE_REPO:$VERSION-$suffix"
+      --tag "$IMAGE_REPO:latest-$suffix"
+      --load
+      "$SCRIPT_DIR"
+    )
+  fi
+
+  "${cmd[@]}"
+}
+
+check_colima_profile "$ARM_COLIMA_PROFILE" arm64
+check_colima_profile "$AMD_COLIMA_PROFILE" amd64
+
+build_one linux/arm64 "$ARM_CONTEXT" arm64
+build_one linux/amd64 "$AMD_CONTEXT" amd64
