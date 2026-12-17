@@ -8,6 +8,7 @@ AMD_COLIMA_PROFILE="${AMD_COLIMA_PROFILE:-x86}"
 CHECK_COLIMA_PROFILES="${CHECK_COLIMA_PROFILES:-true}"
 USE_COLIMA="${USE_COLIMA:-auto}"
 NO_CACHE="${NO_CACHE:-false}"
+read -r -a ARCH_LIST <<< "${ARCHES:-arm64 amd64}"
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 BUILD_BASE_IMAGE="${BUILD_BASE_IMAGE:-ecapriolo/jdk-25:latest-cdevel}"
 RUNTIME_BASE_IMAGE="${RUNTIME_BASE_IMAGE:-ecapriolo/jdk-25:latest}"
@@ -118,13 +119,29 @@ build_one() {
   "${cmd[@]}"
 }
 
-check_colima_profile "$ARM_COLIMA_PROFILE" ARM
-check_colima_profile "$AMD_COLIMA_PROFILE" AMD
-check_docker_context "$ARM_CONTEXT" ARM
-check_docker_context "$AMD_CONTEXT" AMD
+for arch in "${ARCH_LIST[@]}"; do
+  case "$arch" in
+    arm64)
+      check_colima_profile "$ARM_COLIMA_PROFILE" ARM
+      check_docker_context "$ARM_CONTEXT" ARM
+      ;;
+    amd64)
+      check_colima_profile "$AMD_COLIMA_PROFILE" AMD
+      check_docker_context "$AMD_CONTEXT" AMD
+      ;;
+    *)
+      echo "Unsupported ARCHES entry '$arch'; use arm64 and/or amd64." >&2
+      exit 2
+      ;;
+  esac
+done
 
 for entry in "${TARGETS[@]}"; do
   IFS=":" read -r target suffix <<< "$entry"
-  build_one "$target" "$suffix" linux/arm64 "$ARM_CONTEXT" arm64
-  build_one "$target" "$suffix" linux/amd64 "$AMD_CONTEXT" amd64
+  for arch in "${ARCH_LIST[@]}"; do
+    case "$arch" in
+      arm64) build_one "$target" "$suffix" linux/arm64 "$ARM_CONTEXT" arm64 ;;
+      amd64) build_one "$target" "$suffix" linux/amd64 "$AMD_CONTEXT" amd64 ;;
+    esac
+  done
 done
