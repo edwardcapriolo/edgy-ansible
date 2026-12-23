@@ -1,0 +1,23 @@
+2026-12-23T16:26:07.346-05:00  INFO 46104 --- [           main] tc.cassandra:5.0.8                       : Creating container for image: cassandra:5.0.8
+2026-12-23T16:26:07.562-05:00  INFO 46104 --- [           main] tc.cassandra:5.0.8                       : Container cassandra:5.0.8 is starting: 3cf230170beb6cad9136c2294342d0ac66644ae3eae7c65760ad5a5a54a6e2f1
+2026-12-23T16:26:08.192-05:00  INFO 46104 --- [     ducttape-0] o.t.c.CassandraQueryWaitStrategy         : Checking connection is ready...
+2026-12-23T16:26:11.278-05:00  INFO 46104 --- [     ducttape-0] o.t.c.CassandraQueryWaitStrategy         : Checking connection is ready...
+2026-12-23T16:26:12.791-05:00  INFO 46104 --- [     ducttape-0] o.t.c.CassandraQueryWaitStrategy         : Checking connection is ready...
+2026-12-23T16:26:14.193-05:00  INFO 46104 --- [     ducttape-0] o.t.c.CassandraQueryWaitStrategy         : Checking connection is ready...
+2026-12-23T16:26:14.868-05:00  INFO 46104 --- [     ducttape-0] o.t.cassandra.CassandraDatabaseDelegate  : CQL statement SELECT release_version FROM system.local was applied
+2026-12-23T16:26:14.869-05:00  INFO 46104 --- [           main] tc.cassandra:5.0.8                       : Container cassandra:5.0.8 started in PT7.522894S
+
+
+2026-12-23T16:29:07.764-05:00  INFO 46871 --- [           main] tc.ecapriolo/lighting-cassandra:5.0.8    : Creating container for image: ecapriolo/lighting-cassandra:5.0.8
+2026-12-23T16:29:07.962-05:00  INFO 46871 --- [           main] tc.ecapriolo/lighting-cassandra:5.0.8    : Container ecapriolo/lighting-cassandra:5.0.8 is starting: 4684e25c0f4656181bd64f37eb45c220c6b67d7a820d96ed2af1dbb63ea6e6bb
+2026-12-23T16:29:08.116-05:00  INFO 46871 --- [     ducttape-0] o.t.c.CassandraQueryWaitStrategy         : Checking connection is ready...
+2026-12-23T16:29:09.649-05:00  INFO 46871 --- [     ducttape-0] o.t.c.CassandraQueryWaitStrategy         : Checking connection is ready...
+2026-12-23T16:29:11.000-05:00  INFO 46871 --- [     ducttape-0] o.t.c.CassandraQueryWaitStrategy         : Checking connection is ready...
+2026-12-23T16:29:11.467-05:00  INFO 46871 --- [     ducttape-0] o.t.cassandra.CassandraDatabaseDelegate  : CQL statement SELECT release_version FROM system.local was applied
+2026-12-23T16:29:11.467-05:00  INFO 46871 --- [           main] tc.ecapriolo/lighting-cassandra:5.0.8    : Container ecapriolo/lighting-cassandra:5.0.8 started in PT3.703025S
+
+Try this:
+-            DockerImageName.parse("cassandra:5.0.8"));
++            DockerImageName.parse("ecapriolo/lighting-cassandra:5.0.8")
++                    .asCompatibleSubstituteFor("cassandra"));
+
